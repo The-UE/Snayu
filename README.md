@@ -165,8 +165,7 @@ from snayu import (
     ReLU,
     DropoutLayer,
     SoftmaxLayer,
-    CategoricalCrossEntropy,
-    train,
+    CategoricalCrossEntropy
 )
 
 network = [
@@ -280,6 +279,7 @@ All public symbols are re-exported at the package root (`from snayu import ...`)
 Runnable Jupyter notebooks are available under `Examples/`:
 
 - [`Examples/xor.ipynb`](https://github.com/The-UE/Snayu/blob/main/Examples/xor.ipynb) — end-to-end walkthrough of setup, training, saving, inspecting `.npz` metadata, and reloading on XOR.
+- [`Examples/fashion_mnist.ipynb`](https://github.com/The-UE/Snayu/blob/main/Examples/fashion_mnist.ipynb) — 10-class image classification on Fashion-MNIST with a `784 → 128 → 64 → 10` `ReLU` + `DropoutLayer` + `SoftmaxLayer` network trained with `CategoricalCrossEntropy`, including vectorized test evaluation, prediction visualizations, and `.npz` save/reload verification.
 - [`Examples/universal_approximator.ipynb`](https://github.com/The-UE/Snayu/blob/main/Examples/universal_approximator.ipynb) — training a 3-hidden-layer `Tanh` network to approximate a 2D surface and rendering the training animation.
 
 ## Package Layout
@@ -313,7 +313,10 @@ Snayu/
 │           └── utils.py                     # Accuracy helper & Matplotlib plotting
 ├── Examples/
 │   ├── xor.ipynb
+│   ├── fashion_mnist.ipynb
 │   └── universal_approximator.ipynb
+├── saved_models/
+│   └── fashion_mnist_model.npz
 └── assets/
     ├── snayu-banner.png
     ├── snayu-poster.png
