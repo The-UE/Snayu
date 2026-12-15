@@ -27,15 +27,18 @@
   <em>A <code>2 → 64 → 64 → 32 → 1</code> Tanh network learning a 2D surface in <a href="https://github.com/The-UE/Snayu/blob/main/Examples/universal_approximator.ipynb">Examples/universal_approximator.ipynb</a>.</em>
 </p>
 
-## Features
+## ✨ Key Features
 
-- **Pure NumPy core** — readable, explicit forward and backward passes running on CPU.
-- **Flat top-level API** — import every layer, activation, loss, and utility directly from `snayu`.
-- **Modular layer composition** — assemble networks as standard Python lists of `Layer` instances.
-- **Built-in activations & losses** — `Sigmoid`, `ReLU`, `LeakyReLU`, `Tanh`, `SoftmaxLayer`, `MSE`, `MAE`, `BinaryCrossEntropy`, and `CategoricalCrossEntropy`.
-- **Inverted dropout regularization** — `DropoutLayer` is automatically enabled during `train()` and disabled afterward for inference.
-- **Training curves out of the box** — `train()` tracks per-epoch loss and accuracy and plots dual-axis training history with Matplotlib.
-- **Safe `.npz` model persistence** — `save_model()` and `load_model()` store versioned architecture metadata and weights in a single compressed `.npz` file loaded with `allow_pickle=False`.
+| Feature | What Snayu Provides |
+|---|---|
+| **Pure NumPy Core** | Transparent, explicit implementations of every forward pass, analytical derivative, and SGD update—no autograd black boxes. |
+| **Flat, Clean API** | Import everything directly from `snayu` (`from snayu import DenseLayer, ReLU, train, ...`) and compose networks as plain Python lists. |
+| **Built-in Layers** | `DenseLayer` (scaled normal init), `ActivationLayer`, inverted `DropoutLayer`, numerically stable `SoftmaxLayer`, and `LossLayer`. |
+| **Activations & Losses** | `Sigmoid`, `ReLU`, `LeakyReLU`, `Tanh` paired with `MSE`, `MAE`, `BinaryCrossEntropy`, and `CategoricalCrossEntropy`. |
+| **Automatic Dropout Mode** | `train()` automatically turns `DropoutLayer` **on** during training and **off** for inference; loaded models default to inference mode. |
+| **Built-in Training Plots** | `train()` logs per-epoch loss & accuracy and renders a dark-themed dual-axis Matplotlib chart (`plot_history()` also supports log scale & 300 DPI export). |
+| **Safe `.npz` Persistence** | `save_model()` and `load_model()` bundle versioned JSON architecture metadata and NumPy weights into one compressed `.npz` file loaded with `allow_pickle=False`. |
+| **Easy to Extend** | Write custom activations, losses, or layers by subclassing `ActivationLayer`, `LossLayer`, or `Layer` in just a few lines. |
 
 ## Installation
 
@@ -53,37 +56,53 @@ cd Snayu
 pip install -e .
 ```
 
-## Quickstart
+## 🚀 How to Use
 
-Train a small network on XOR, save it to disk, reload it, and run inference:
+Using Snayu follows five simple steps: **format data → stack layers → train → predict → save & load**.
+
+### 1. Format Your Data as Column Vectors
+
+Snayu expects each sample to be a **column vector**:
+
+| Tensor | Shape | Example |
+|---|---|---|
+| Single input sample | `(features, 1)` | `(2, 1)` for 2 input features |
+| Single target sample | `(outputs, 1)` | `(1, 1)` for binary/regression, `(num_classes, 1)` one-hot for multi-class |
+| Training dataset (`x_train`, `y_train`) | `(N, features, 1)` and `(N, outputs, 1)` | `(100, 2, 1)` and `(100, 1, 1)` |
+| Vectorized inference (`predict` only) | `(features, N)` | `(2, 100)` — `N` column vectors side by side |
 
 ```python
 import numpy as np
-from snayu import (
-    DenseLayer,
-    Sigmoid,
-    MSE,
-    train,
-    predict,
-    save_model,
-    load_model,
-)
 
-np.random.seed(42)
-
-# Dataset: 4 samples stored as column vectors -> X: (4, 2, 1), Y: (4, 1, 1)
+# 4 XOR samples -> X: (4, 2, 1), Y: (4, 1, 1)
 X = np.reshape([[0, 0], [0, 1], [1, 0], [1, 1]], (4, 2, 1))
 Y = np.reshape([0, 1, 1, 0], (4, 1, 1))
+```
 
-# Define architecture
+### 2. Define the Network
+
+Build a network as a standard Python list of layers:
+
+```python
+from snayu import DenseLayer, Sigmoid
+
+np.random.seed(42)  # reproducible weight initialization
+
 network = [
     DenseLayer(2, 3),
     Sigmoid(),
     DenseLayer(3, 1),
     Sigmoid(),
 ]
+```
 
-# Train with sample-by-sample SGD
+### 3. Train & Visualize History
+
+Pass your `network`, a loss instance, training data, and hyperparameters to `train()`:
+
+```python
+from snayu import MSE, train, plot_history
+
 history = train(
     network,
     MSE(),
@@ -91,30 +110,149 @@ history = train(
     Y,
     epochs=3000,
     learning_rate=0.1,
-    verbose=False,
-    plot=True,
+    verbose=False,   # set True to print loss & accuracy each epoch
+    plot=True,       # set False in headless environments
 )
 
-# Save and reload
+# Optional: re-plot with log-scale loss and save a 300 DPI PNG
+plot_history(history, log_loss=True, save_path="training_curve.png")
+```
+
+`train()` returns `{"loss": [...], "accuracy": [...]}`. Accuracy uses a `0.5` threshold for single-output networks and `argmax` for multi-output networks.
+
+### 4. Run Predictions
+
+Predict on a single column vector `(features, 1)`—or pass a `(features, N)` matrix to evaluate many samples at once:
+
+```python
+from snayu import predict
+
+# Single-sample inference
+for x, y in zip(X, Y):
+    y_pred = predict(network, x)
+    print(f"{x.ravel().tolist()} -> {y_pred.item():.4f} (target: {y.item()})")
+
+# Vectorized inference across all 4 samples at once: shape (2, 4) -> (1, 4)
+X_cols = np.array([[0, 0, 1, 1], [0, 1, 0, 1]])
+preds = predict(network, X_cols)
+```
+
+### 5. Save & Reload Models
+
+Persist architecture metadata and trained weights to a single `.npz` file (`.npz` is appended automatically if omitted, and parent folders are created for you):
+
+```python
+from snayu import save_model, load_model
+
 model_path = save_model(network, "saved_models/xor_model.npz")
 loaded_network = load_model(model_path)
 
-# Run inference
-for x, y in zip(X, Y):
-    y_pred = predict(loaded_network, x)
-    print(f"{x.ravel().tolist()} -> {y_pred.item():.4f} (target: {y.item()})")
+# Loaded model is ready for inference (with DropoutLayer.training = False)
+y_pred = predict(loaded_network, X[1])
 ```
+
+---
+
+### Common Task Recipes
+
+#### Multi-Class Classification (with Dropout)
+
+End with `SoftmaxLayer()`, train with `CategoricalCrossEntropy()`, and pass one-hot targets of shape `(N, num_classes, 1)`:
+
+```python
+from snayu import (
+    DenseLayer,
+    ReLU,
+    DropoutLayer,
+    SoftmaxLayer,
+    CategoricalCrossEntropy,
+    train,
+)
+
+network = [
+    DenseLayer(16, 32),
+    ReLU(),
+    DropoutLayer(rate=0.3),  # automatically on during train(), off afterward
+    DenseLayer(32, 3),
+    SoftmaxLayer(),
+]
+
+history = train(
+    network,
+    CategoricalCrossEntropy(),
+    x_train,  # shape: (N, 16, 1)
+    y_train,  # one-hot shape: (N, 3, 1)
+    epochs=50,
+    learning_rate=0.01,
+    plot=False,
+)
+```
+
+#### Regression (Continuous Targets)
+
+Omit the final activation so the output layer is linear, and pair with `MSE()` or `MAE()`:
+
+```python
+from snayu import DenseLayer, Tanh, MSE, train
+
+network = [
+    DenseLayer(2, 64),
+    Tanh(),
+    DenseLayer(64, 32),
+    Tanh(),
+    DenseLayer(32, 1),  # linear output for unbounded real targets
+]
+
+history = train(network, MSE(), x_train, y_train, epochs=200, learning_rate=0.001, plot=False)
+```
+
+## Extending Snayu
+
+### Custom Activation (with Save/Load Support)
+
+Subclass `ActivationLayer` and pass the activation function and its derivative to `super().__init__()`:
+
+```python
+import numpy as np
+from snayu import ActivationLayer, DenseLayer, save_model, load_model
+
+
+class Softplus(ActivationLayer):
+    def __init__(self):
+        def softplus(x):
+            return np.log1p(np.exp(x))
+
+        def softplus_prime(x):
+            return 1.0 / (1.0 + np.exp(-x))
+
+        super().__init__(softplus, softplus_prime)
+
+
+network = [DenseLayer(2, 4), Softplus(), DenseLayer(4, 1)]
+save_model(network, "saved_models/softplus_model.npz")
+
+# Register custom ActivationLayer subclasses when loading
+loaded_network = load_model(
+    "saved_models/softplus_model.npz",
+    custom_layers={"Softplus": Softplus},
+)
+```
+
+### Custom Loss or Layer
+
+- **Custom loss**: subclass `LossLayer` and pass `(loss_func, loss_func_prime)` to `super().__init__()`.
+- **Custom layer**: subclass `Layer` and implement `forward(self, inputs)` and `backward(self, grad_output, learning_rate)`.
 
 ## API Reference
 
-All public classes and functions are re-exported at the package root (`from snayu import ...`) as well as from their submodules (`snayu.layer`, `snayu.functions`, `snayu.network`). The installed package version is available via `snayu.__version__`.
+All public symbols are re-exported at the package root (`from snayu import ...`) as well as from their submodules (`snayu.layer`, `snayu.functions`, `snayu.network`). Check the installed version with `snayu.__version__`.
 
 ### Layers (`snayu.layer`)
 
 | Class | Signature | Description |
 |---|---|---|
 | `Layer` | `Layer` | Abstract base class defining `forward(inputs)` and `backward(grad_output, learning_rate)` |
-| `DenseLayer` | `DenseLayer(input_size, output_size)` | Fully connected layer (`Z = W @ X + b`) with `1 / sqrt(input_size)` normal weight init, zero biases, and in-place SGD updates |
+| `DenseLayer` | `DenseLayer(input_size, output_size)` | Fully connected layer (`Z = W @ X + b`) with `1 / sqrt(input_size)` normal weight init, zero biases, and SGD updates |
 | `ActivationLayer` | `ActivationLayer(activation_func, activation_func_prime)` | Wraps an element-wise activation function and its derivative |
 | `DropoutLayer` | `DropoutLayer(rate=0.5)` | Inverted dropout (`rate` in `[0, 1)`); active only when `training=True` |
 | `SoftmaxLayer` | `SoftmaxLayer()` | Numerically stable softmax along `axis=0` with exact Jacobian-vector product backward pass |
@@ -131,105 +269,15 @@ All public classes and functions are re-exported at the package root (`from snay
 
 | Function | Signature | Description |
 |---|---|---|
-| `train` | `train(network, loss_layer, x_train, y_train, epochs=10, learning_rate=0.01, verbose=True, plot=True)` | Runs sample-by-sample SGD, toggles `training` mode on dropout layers, optionally plots curves, and returns `{"loss": [...], "accuracy": [...]}` |
+| `train` | `train(network, loss_layer, x_train, y_train, epochs=10, learning_rate=0.01, verbose=True, plot=True)` | Runs sample-by-sample SGD, toggles dropout `training` mode, optionally plots curves, and returns `{"loss": [...], "accuracy": [...]}` |
 | `predict` | `predict(network, inputs)` | Runs a sequential forward pass through every layer in `network` |
-| `save_model` | `save_model(network, filepath)` | Saves versioned architecture metadata and `DenseLayer` weights/biases to a compressed `.npz` file and returns the saved path |
+| `save_model` | `save_model(network, filepath)` | Saves versioned JSON architecture metadata and `DenseLayer` weights/biases to a compressed `.npz` file and returns the saved path |
 | `load_model` | `load_model(filepath, custom_layers=None)` | Safely loads a `.npz` model (`allow_pickle=False`), validates tensor shapes, and returns the reconstructed layer list |
 | `plot_history` | `plot_history(history, log_loss=False, save_path=None)` | Renders a dark-themed dual-axis loss & accuracy chart (with optional log-scale loss and 300 DPI PNG export) |
 
-## Data Conventions & Patterns
-
-Snayu represents individual samples as **column vectors**:
-
-- **Single input**: shape `(features, 1)`
-- **Single target**: shape `(outputs, 1)`
-- **Training set**: `x_train` of shape `(N, features, 1)` and `y_train` of shape `(N, outputs, 1)`
-- **Vectorized inference**: `predict(network, X_cols)` also works on a `(features, N)` matrix of `N` column vectors stacked side by side
-
-### Multi-Class Classification with Dropout
-
-Finish the network with `SoftmaxLayer()`, pair it with `CategoricalCrossEntropy()`, and encode targets as one-hot column vectors of shape `(num_classes, 1)`:
-
-```python
-from snayu import (
-    DenseLayer,
-    ReLU,
-    DropoutLayer,
-    SoftmaxLayer,
-    CategoricalCrossEntropy,
-    train,
-)
-
-network = [
-    DenseLayer(input_size=16, output_size=32),
-    ReLU(),
-    DropoutLayer(rate=0.3),
-    DenseLayer(input_size=32, output_size=3),
-    SoftmaxLayer(),
-]
-
-history = train(
-    network,
-    CategoricalCrossEntropy(),
-    x_train,  # shape: (N, 16, 1)
-    y_train,  # one-hot shape: (N, 3, 1)
-    epochs=50,
-    learning_rate=0.01,
-    plot=False,
-)
-```
-
-- `train()` automatically sets `layer.training = True` before training and `layer.training = False` afterward.
-- Epoch accuracy uses a `0.5` threshold for single-output models and `argmax` for multi-output models. For regression tasks (linear output + `MSE` / `MAE`), monitor `history["loss"]`.
-
-## Model Persistence
-
-`save_model(network, filepath)` automatically appends `.npz` if omitted, creates parent directories as needed, and writes a single compressed archive containing:
-
-- `__architecture__` — JSON metadata (`version: 1`) storing layer order, types, and hyperparameters (`input_nodes`, `output_nodes`, `rate`, `alpha`).
-- `layer_{idx}_weights` and `layer_{idx}_biases` — NumPy arrays for each `DenseLayer`.
-
-`load_model(filepath, custom_layers=None)` reads the archive with `allow_pickle=False`, checks format version and weight/bias shapes, initializes any `DropoutLayer` in inference mode (`training=False`), and returns the rebuilt layer list.
-
-Supported layers for serialization include all built-in layers (`DenseLayer`, `DropoutLayer`, `SoftmaxLayer`, `Sigmoid`, `ReLU`, `LeakyReLU`, `Tanh`) plus named subclasses of `ActivationLayer`:
-
-```python
-loaded_network = load_model(
-    "saved_models/model.npz",
-    custom_layers={"Softplus": Softplus},
-)
-```
-
-## Extending Snayu
-
-### Custom Activation
-
-Subclass `ActivationLayer` and pass the forward function and its derivative to `super().__init__()`:
-
-```python
-import numpy as np
-from snayu import ActivationLayer
-
-
-class Softplus(ActivationLayer):
-    def __init__(self):
-        def softplus(x):
-            return np.log1p(np.exp(x))
-
-        def softplus_prime(x):
-            return 1.0 / (1.0 + np.exp(-x))
-
-        super().__init__(softplus, softplus_prime)
-```
-
-### Custom Loss or Layer
-
-- **Custom loss**: subclass `LossLayer` and pass `(loss_func, loss_func_prime)` to `super().__init__()`.
-- **Custom layer**: subclass `Layer` and implement `forward(self, inputs)` and `backward(self, grad_output, learning_rate)`.
-
 ## Examples
 
-The repository includes runnable Jupyter notebooks under `Examples/`:
+Runnable Jupyter notebooks are available under `Examples/`:
 
 - [`Examples/xor.ipynb`](https://github.com/The-UE/Snayu/blob/main/Examples/xor.ipynb) — end-to-end walkthrough of setup, training, saving, inspecting `.npz` metadata, and reloading on XOR.
 - [`Examples/universal_approximator.ipynb`](https://github.com/The-UE/Snayu/blob/main/Examples/universal_approximator.ipynb) — training a 3-hidden-layer `Tanh` network to approximate a 2D surface and rendering the training animation.
@@ -273,7 +321,6 @@ Snayu/
 ```
 
 ## ⚠️ Limitations
-
 
 > ⚠️ **Snayu is built for learning and readability, not production throughput:**
 >
