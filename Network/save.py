@@ -10,7 +10,7 @@ from Layer.ActivationLayer import ActivationLayer
 from Functions.ActivationFunctions import Sigmoid, ReLU, LeakyReLU, Tanh
 
 
-_FORMAT_VERSION = 1
+_FORMAT_VERSION = 1 #Library version 
 _BUILTIN_ACTIVATIONS = (Sigmoid, ReLU, Tanh)
 
 
@@ -31,12 +31,6 @@ def _prepare_filepath(network, filepath):
 
 
 # ---- Step 2: Convert a single layer into (config_dict, weight_arrays_dict)
-def _to_numpy(arr):
-    if hasattr(arr, "get"):   # supports GPU arrays (e.g. CuPy)
-        return arr.get()
-    return np.asarray(arr)
-
-
 def _extract_leaky_relu_alpha(layer):
     if hasattr(layer, "alpha"):
         return float(layer.alpha)
@@ -52,18 +46,18 @@ def _serialize_layer(idx, layer):
     layer_type = type(layer).__name__
 
     if isinstance(layer, DenseLayer):
-        w = _to_numpy(layer.weights)   # shape: (output_size, input_size)
-        b = _to_numpy(layer.biases)    # shape: (output_size, 1)
+        w = np.asarray(layer.weights)  # shape: (output_size, input_size)
+        b = np.asarray(layer.biases)   # shape: (output_size, 1)
         config = {
             "type": "DenseLayer",
-            "input_size": int(w.shape[1]),
-            "output_size": int(w.shape[0]),
+            "input_nodes": int(w.shape[1]),
+            "output_nodes": int(w.shape[0]),
         }
-        weights = {
+        prams = {
             f"layer_{idx}_weights": w,
             f"layer_{idx}_biases": b,
         }
-        return config, weights
+        return config, prams
 
     if isinstance(layer, LeakyReLU):
         return {"type": "LeakyReLU", "alpha": _extract_leaky_relu_alpha(layer)}, {}
@@ -77,8 +71,8 @@ def _serialize_layer(idx, layer):
     if isinstance(layer, _BUILTIN_ACTIVATIONS):
         return {"type": layer_type}, {}
 
+    #custom activation layer subclass
     if type(layer) is not ActivationLayer and isinstance(layer, ActivationLayer):
-        # User-defined ActivationLayer subclass (e.g. Softplus)
         return {"type": layer_type, "custom": True}, {}
 
     raise TypeError(
@@ -90,30 +84,31 @@ def _serialize_layer(idx, layer):
 # ---- Step 3: Collect configs and weights across every layer in the network
 def _collect_network_data(network):
     layers_config = []
-    arrays = {}
+    layers_prams= {}
 
     for idx, layer in enumerate(network):
         config, weights = _serialize_layer(idx, layer)
         layers_config.append(config)
-        arrays.update(weights)
+        layers_prams.update(weights)
 
-    return layers_config, arrays
+    return layers_config, layers_prams
 
 
 # ---- Step 4: Bundle blueprint JSON + weight arrays and write .npz to disk
-def _write_archive(filepath, layers_config, arrays):
+def _write_on_disk(filepath, layers_config, layers_prams):
     metadata = {
         "version": _FORMAT_VERSION,
         "layers": layers_config,
     }
-    arrays["__architecture__"] = np.array(json.dumps(metadata))
-    np.savez_compressed(filepath, **arrays)
+    layers_prams["__architecture__"] = np.array(json.dumps(metadata))
+    np.savez_compressed(filepath, **layers_prams )
 
 
 # ---- Main entry point: runs Steps 1 -> 4 in order
 def save_model(network, filepath):
     """Save a Snayu network (architecture + trained weights) to a single .npz file."""
     filepath = _prepare_filepath(network, filepath)          # Step 1
-    layers_config, arrays = _collect_network_data(network)   # Steps 2 & 3
-    _write_archive(filepath, layers_config, arrays)          # Step 4
+    layers_config, layers_prams = _collect_network_data(network)   # Steps 2 & 3
+    _write_on_disk(filepath, layers_config, layers_prams)          # Step 4
     return filepath
+
