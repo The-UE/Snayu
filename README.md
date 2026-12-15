@@ -3,8 +3,13 @@
 </p>
 
 <p align="center">
+<<<<<<< HEAD
   <a href="https://www.youtube.com/playlist?list=PLCqb7LcK1izU">
     <img src="https://img.shields.io/badge/YouTube-Video%20Series-red?logo=youtube&logoColor=white" alt="Snayu Video Series on YouTube">
+=======
+  <a href="https://www.youtube.com/@TheUnemployedEng">
+    <img src="https://img.shields.io/badge/YouTube-Watch%20the%20Video%20Series-red?logo=youtube&logoColor=white" alt="Watch the Snayu video series on YouTube">
+>>>>>>> 3ddeeb85ed43258f8849d3cf64dfe93e92c3ace4
   </a>
 </p>
 
