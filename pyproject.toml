@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "snayu"
+version = "0.1.0"
+description = "A lightweight neural network library built from scratch in pure NumPy."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [
+    { name = "Sourav Pal", email = "sourav.mte@gmail.com" },
+]
+keywords = ["neural-network", "numpy", "deep-learning", "machine-learning", "from-scratch"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Education",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "numpy",
+    "matplotlib",
+]
+
+[project.urls]
+Homepage = "https://github.com/The-UE/Snayu"
+Repository = "https://github.com/The-UE/Snayu"
+Issues = "https://github.com/The-UE/Snayu/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]

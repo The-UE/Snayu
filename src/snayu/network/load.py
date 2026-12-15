@@ -2,10 +2,10 @@ import json
 import os
 import numpy as np
 
-from Layer.DenseLayer import DenseLayer
-from Layer.DropoutLayer import DropoutLayer
-from Layer.SoftmaxLayer import SoftmaxLayer
-from Functions.ActivationFunctions import Sigmoid, ReLU, LeakyReLU, Tanh
+from snayu.layer.DenseLayer import DenseLayer
+from snayu.layer.DropoutLayer import DropoutLayer
+from snayu.layer.SoftmaxLayer import SoftmaxLayer
+from snayu.functions.ActivationFunctions import Sigmoid, ReLU, LeakyReLU, Tanh
 
 
 _FORMAT_VERSION = 1 #Library version

@@ -1,5 +1,5 @@
 import numpy as np 
-from Layer.ActivationLayer import ActivationLayer
+from snayu.layer.ActivationLayer import ActivationLayer
 
 
 class Sigmoid(ActivationLayer):

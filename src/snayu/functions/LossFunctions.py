@@ -1,5 +1,5 @@
 import numpy as np
-from Layer.LossLayer import LossLayer
+from snayu.layer.LossLayer import LossLayer
 
 
 class MSE(LossLayer):

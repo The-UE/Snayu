@@ -1,6 +1,6 @@
 import numpy as np
-from Network.predict import predict
-from Network.utils import _is_correct, plot_history
+from snayu.network.predict import predict
+from snayu.network.utils import _is_correct, plot_history
 
 
 def _set_training(network, mode):

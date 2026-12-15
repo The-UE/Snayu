@@ -1,5 +1,5 @@
 import numpy as np
-from Layer.BaseLayer import Layer
+from snayu.layer.BaseLayer import Layer
 
 
 class DenseLayer(Layer):

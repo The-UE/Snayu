@@ -1,4 +1,4 @@
-from Layer.BaseLayer import Layer
+from snayu.layer.BaseLayer import Layer
 
 
 class LossLayer(Layer):
