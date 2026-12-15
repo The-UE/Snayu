@@ -1,0 +1,115 @@
+import json
+import os
+import numpy as np
+
+from Layer.DenseLayer import DenseLayer
+from Layer.DropoutLayer import DropoutLayer
+from Layer.SoftmaxLayer import SoftmaxLayer
+from Functions.ActivationFunctions import Sigmoid, ReLU, LeakyReLU, Tanh
+
+
+_FORMAT_VERSION = 1
+
+_ACTIVATION_CLASSES = {
+    "Sigmoid": Sigmoid,
+    "ReLU": ReLU,
+    "Tanh": Tanh,
+}
+
+
+# ---- Step 1: Resolve and verify the source .npz path
+def _resolve_filepath(filepath):
+    filepath = os.fspath(filepath)
+    if os.path.exists(filepath):
+        return filepath
+
+    if not filepath.endswith(".npz") and os.path.exists(filepath + ".npz"):
+        return filepath + ".npz"
+
+    raise FileNotFoundError(f"Model file not found: '{filepath}'")
+
+
+# ---- Step 2: Read and validate the JSON blueprint from the archive
+def _read_metadata(data, filepath):
+    if "__architecture__" not in data:
+        raise ValueError(
+            f"Invalid Snayu model file '{filepath}': missing architecture metadata."
+        )
+
+    metadata = json.loads(str(data["__architecture__"].item()))
+    version = metadata.get("version")
+    if version != _FORMAT_VERSION:
+        raise ValueError(
+            f"Unsupported model format version: {version} (expected {_FORMAT_VERSION})."
+        )
+
+    return metadata["layers"]
+
+
+# ---- Step 3: Rebuild a single layer from its config dict and saved arrays
+def _deserialize_layer(idx, cfg, data, custom_layers):
+    layer_type = cfg["type"]
+
+    if layer_type == "DenseLayer":
+        w_key = f"layer_{idx}_weights"
+        b_key = f"layer_{idx}_biases"
+        if w_key not in data or b_key not in data:
+            raise ValueError(
+                f"Corrupted model file: missing weights or biases for layer {idx}."
+            )
+
+        layer = DenseLayer(cfg["input_size"], cfg["output_size"])
+        layer.weights = np.array(data[w_key], copy=True)
+        layer.biases = np.array(data[b_key], copy=True)
+
+        expected_w = (cfg["output_size"], cfg["input_size"])
+        expected_b = (cfg["output_size"], 1)
+        if layer.weights.shape != expected_w or layer.biases.shape != expected_b:
+            raise ValueError(
+                f"Corrupted model file: shape mismatch at DenseLayer {idx}."
+            )
+        return layer
+
+    if layer_type == "DropoutLayer":
+        layer = DropoutLayer(rate=cfg["rate"])
+        layer.training = False  # loaded models default to inference mode
+        return layer
+
+    if layer_type == "SoftmaxLayer":
+        return SoftmaxLayer()
+
+    if layer_type == "LeakyReLU":
+        return LeakyReLU(alpha=cfg["alpha"])
+
+    if layer_type in _ACTIVATION_CLASSES:
+        return _ACTIVATION_CLASSES[layer_type]()
+
+    if layer_type in custom_layers:
+        return custom_layers[layer_type]()
+
+    raise ValueError(
+        f"Unknown layer type '{layer_type}' at index {idx}. "
+        "If this is a custom layer, pass it via custom_layers={'Name': Class}."
+    )
+
+
+# ---- Step 4: Rebuild every layer in order to reconstruct the full network
+def _rebuild_network(layers_config, data, custom_layers):
+    network = []
+    for idx, cfg in enumerate(layers_config):
+        layer = _deserialize_layer(idx, cfg, data, custom_layers)
+        network.append(layer)
+    return network
+
+
+# ---- Main entry point: runs Steps 1 -> 4 in order
+def load_model(filepath, custom_layers=None):
+    """Load a Snayu network (architecture + trained weights) from a .npz file."""
+    filepath = _resolve_filepath(filepath)                              # Step 1
+    custom_layers = custom_layers or {}
+
+    with np.load(filepath, allow_pickle=False) as data:
+        layers_config = _read_metadata(data, filepath)                  # Step 2
+        network = _rebuild_network(layers_config, data, custom_layers)  # Steps 3 & 4
+
+    return network

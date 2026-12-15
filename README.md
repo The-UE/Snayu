@@ -1,48 +1,34 @@
 <p align="center">
-  <img src="assets/snayu-banner.png" alt="Snayu (স্নায়ু) logo" width="720">
+  <img src="assets/snayu-banner.png" alt="Snayu" width="720">
 </p>
-
-
 
 <p align="center">
   <a href="https://www.youtube.com/playlist?list=PLCqb7LcK1izU">
-    <img src="https://img.shields.io/badge/YouTube-Watch%20the%20Video%20Series-red?logo=youtube&logoColor=white" alt="Watch the Snayu video series on YouTube">
+    <img src="https://img.shields.io/badge/YouTube-Video%20Series-red?logo=youtube&logoColor=white" alt="Snayu Video Series on YouTube">
   </a>
 </p>
 
-**A tiny neural network library built from scratch with nothing but NumPy.**
+**Snayu** (*"nerve"* in Bengali) is a minimal neural network library built from scratch using only NumPy. Every forward pass, backward pass, gradient computation, and weight update is written explicitly without autograd or external deep learning frameworks.
 
-*Snayu (স্নায়ু) means "nerve" in Bengali.* This project exists to answer one question: $\color{red}{\textbf{what is actually happening inside a neural network?}}$ There's no PyTorch or TensorFlow here and no autograd magic. Every forward pass, every gradient and every weight update is written out by hand, so you can read it, change it and break it.
+![Universal function approximation trained with Snayu](Examples/universal_approximator.gif)
 
-![A neural network learning a 3D surface, epoch by epoch](Examples/universal_approximator.gif)
-
-*Above: a network built with Snayu slowly learning a 3D surface (left is the target, right is the network's guess). It starts as a blob and ends up nearly identical. See [`Examples/universal_approximator.ipynb`](Examples/universal_approximator.ipynb).*
+*A `2 -> 64 -> 64 -> 32 -> 1` Tanh network trained with Snayu to approximate a 2D surface. See [`Examples/universal_approximator.ipynb`](Examples/universal_approximator.ipynb).*
 
 ---
 
-## ✨ What's inside
+## Components
 
-| Piece | What you get |
+| Module | Contents |
 |---|---|
-| **Layers** | `DenseLayer`, `ActivationLayer`, `DropoutLayer`, `SoftmaxLayer` |
-| **Activations** | `Sigmoid`, `ReLU`, `LeakyReLU`, `Tanh` |
-| **Losses** | `MSE`, `MAE`, `BinaryCrossEntropy`, `CategoricalCrossEntropy` |
-| **Training** | `train()` with a progress log and an auto-plotted loss and accuracy chart |
-| **Inference** | `predict()` runs data through the network |
+| `Layer` | `Layer` (ABC), `DenseLayer`, `ActivationLayer`, `DropoutLayer`, `SoftmaxLayer`, `LossLayer` |
+| `Functions` | Activations: `Sigmoid`, `ReLU`, `LeakyReLU`, `Tanh` <br> Losses: `MSE`, `MAE`, `BinaryCrossEntropy`, `CategoricalCrossEntropy` |
+| `Network` | `train()`, `predict()`, `save_model()`, `load_model()`, `plot_history()` |
 
 ---
 
-## 📺 Video series
+## Setup
 
-Prefer to learn by watching? The [Snayu video series on YouTube](https://www.youtube.com/@TheUnemployedEng) walks through this project, so you can follow along with the code in this repo.
-
----
-
-## 🚀 Quick start
-
-### 1. Get set up
-
-You need Python 3.9+ (the project was built on 3.11).
+Requires Python 3.9+ (developed on Python 3.11).
 
 ```bash
 git clone https://github.com/TheUnemployedEngineer/Snayu
@@ -52,149 +38,118 @@ python -m venv .env
 .env\Scripts\activate          # Windows
 # source .env/bin/activate     # macOS / Linux
 
-pip install numpy matplotlib
-pip install jupyter pillow     # only needed for the notebook example
+pip install numpy matplotlib jupyter pillow
 ```
 
-### 2. Teach a network XOR
-
-XOR is the classic "hello world" of neural networks. A single neuron can't solve it, but a small network can.
-
-```bash
-python -m Examples.xor
-```
-
-> Run it **from the project root** with `-m`, as shown above. That's what lets Python find the `Layer`, `Functions` and `Network` folders.
-
-You'll see the loss fall and then a prediction for each input:
-
-```
-Epoch 3000/3000  loss: 0.0133  accuracy: 1.0000
-input: [0, 0] -> pred: 0 (0.0xxx) | target: 0
-input: [0, 1] -> pred: 1 (0.9xxx) | target: 1
-input: [1, 0] -> pred: 1 (0.9xxx) | target: 1
-input: [1, 1] -> pred: 0 (0.0xxx) | target: 0
-```
-
-
+> `numpy` and `matplotlib` are required by the core library. `jupyter` is required to run the notebooks, and `pillow` is only needed to export the GIF in `universal_approximator.ipynb`.
 
 ---
 
-## 🧩 Build your own network
+## Quick Start
 
-A network in Snayu is just **a Python list of layers**. Data flows through the list from left to right, and gradients flow back from right to left.
+Start with [`Examples/xor.ipynb`](Examples/xor.ipynb), which walks through **Setup**, **Train**, **Save**, and **Load** on the XOR problem:
+
+```bash
+jupyter notebook Examples/xor.ipynb
+```
+
+If using VS Code, open `Examples/xor.ipynb`, select the `.env` Python interpreter as the notebook kernel, and run all cells.
+
+---
+
+## Usage
+
+### Defining and training a network
+
+A network in Snayu is a Python list of `Layer` instances. Data flows forward from index `0` to `-1`, and gradients propagate backward in reverse.
 
 ```python
 import numpy as np
 from Layer.DenseLayer import DenseLayer
+from Layer.DropoutLayer import DropoutLayer
 from Functions.ActivationFunctions import ReLU, Sigmoid
 from Functions.LossFunctions import BinaryCrossEntropy
 from Network.train import train
 from Network.predict import predict
 
+X = np.reshape([[0, 0], [0, 1], [1, 0], [1, 1]], (4, 2, 1))
+Y = np.reshape([0, 1, 1, 0], (4, 1, 1))
+
 network = [
-    DenseLayer(2, 8),   # 2 inputs -> 8 neurons
+    DenseLayer(2, 8),
     ReLU(),
-    DenseLayer(8, 1),   # 8 neurons -> 1 output
+    DropoutLayer(rate=0.2),
+    DenseLayer(8, 1),
     Sigmoid(),
 ]
 
 history = train(
-    network, BinaryCrossEntropy(), X, Y,
-    epochs=1000, learning_rate=0.05,
+    network,
+    BinaryCrossEntropy(),
+    X,
+    Y,
+    epochs=1000,
+    learning_rate=0.05,
+    verbose=False,
+    plot=True,
 )
 
 prediction = predict(network, X[0])
 ```
 
-### 📐 One rule about data shape
+### Data shape convention
 
-Snayu works with **column vectors**, one sample at a time:
+Snayu operates on **column vectors**, one sample at a time:
 
-- each input has shape `(features, 1)`
-- each target has shape `(outputs, 1)`
-- a dataset is a stack of those, so `X` has shape `(num_samples, features, 1)`
+- Single input: `(features, 1)`
+- Single target: `(outputs, 1)`
+- Dataset: `X` with shape `(num_samples, features, 1)`, `Y` with shape `(num_samples, outputs, 1)`
+
+For multi-class classification, end the network with `SoftmaxLayer()`, train with `CategoricalCrossEntropy()`, and provide one-hot targets of shape `(num_classes, 1)`.
+
+`DropoutLayer` is automatically enabled during `train()` and disabled afterward for inference.
+
+### Saving and loading models
+
+Models are saved as a single compressed `.npz` archive containing the JSON layer architecture (`__architecture__`) and binary NumPy arrays for each `DenseLayer`'s weights and biases. Loading uses `allow_pickle=False`.
 
 ```python
-X = np.reshape([[0, 0], [0, 1], [1, 0], [1, 1]], (4, 2, 1))
-Y = np.reshape([0, 1, 1, 0], (4, 1, 1))
+from Network.save import save_model
+from Network.load import load_model
+
+save_model(network, "saved_models/model.npz")
+loaded_network = load_model("saved_models/model.npz")
 ```
 
-### 🏷️ Multi-class classification
-
-Finish the network with `SoftmaxLayer` and train it with `CategoricalCrossEntropy`. Use one-hot targets of shape `(classes, 1)`.
+For user-defined `ActivationLayer` subclasses, pass a class mapping when loading:
 
 ```python
-network = [
-    DenseLayer(4, 16), Tanh(),
-    DenseLayer(16, 3),
-    SoftmaxLayer(),
-]
-loss = CategoricalCrossEntropy()
-```
-
-### 🎲 Regularization
-
-Add `DropoutLayer(rate=0.3)` between layers. `train()` switches it on during training and off during prediction for you.
-
----
-
-## 🔬 Showcase: a universal function approximator
-
-[`Examples/universal_approximator.ipynb`](Examples/universal_approximator.ipynb) puts the library to a harder test. It trains a `2 → 64 → 64 → 32 → 1` Tanh network to reproduce a bumpy 3D surface, and renders the learning process as the animation at the top of this page.
-
-It's a hands-on demo of the **universal approximation theorem**: given enough neurons, a network can learn almost any smooth function. Open the notebook, swap in your own `f(x, y)`, and watch it learn.
-
----
-
-## 📁 Project layout
-
-```
-Snayu/
-├── Layer/                  # the building blocks
-│   ├── BaseLayer.py        #   abstract Layer: forward() + backward()
-│   ├── DenseLayer.py       #   fully-connected layer (weights + biases)
-│   ├── ActivationLayer.py  #   applies an activation function element-wise
-│   ├── DropoutLayer.py     #   randomly silences neurons while training
-│   ├── SoftmaxLayer.py     #   turns scores into probabilities
-│   └── LossLayer.py        #   wraps a loss function and its derivative
-├── Functions/
-│   ├── ActivationFunctions.py   # Sigmoid, ReLU, LeakyReLU, Tanh
-│   └── LossFunctions.py         # MSE, MAE, BCE, CCE
-├── Network/
-│   ├── train.py            # the training loop (forward, loss, backprop, update)
-│   ├── predict.py          # pushes an input through every layer
-│   └── utils.py            # accuracy check + the training-history plot
-└── Examples/
-    ├── xor.py                        # the classic starter problem
-    ├── universal_approximator.ipynb  # learn a 3D surface, with animation
-    └── universal_approximator.gif    # the animation from the notebook
+loaded_network = load_model("saved_models/model.npz", custom_layers={"Softplus": Softplus})
 ```
 
 ---
 
-## 🛠️ How it works
+## Examples
 
-Every layer follows the same two-method contract (see [`BaseLayer.py`](Layer/BaseLayer.py)):
+- [`Examples/xor.ipynb`](Examples/xor.ipynb) — End-to-end walkthrough of setup, training, saving, and loading on XOR.
+- [`Examples/universal_approximator.ipynb`](Examples/universal_approximator.ipynb) — Approximating a 2D surface $z = f(x, y)$ with a 3-hidden-layer Tanh network and rendering the learning animation.
+
+---
+
+## Extending Snayu
+
+All layers implement the `Layer` interface defined in [`Layer/BaseLayer.py`](Layer/BaseLayer.py):
 
 ```python
-class Layer:
-    def forward(self, inputs): ...                    # compute the output
-    def backward(self, grad_output, learning_rate): ... # pass the gradient back (and learn)
+class Layer(ABC):
+    @abstractmethod
+    def forward(self, inputs): ...
+
+    @abstractmethod
+    def backward(self, grad_output, learning_rate): ...
 ```
 
-Training one sample goes like this:
-
-1. **Forward**: `predict()` pushes the input through every layer.
-2. **Loss**: the loss layer compares the prediction with the target.
-3. **Backward**: the gradient travels through the layers in reverse. Each `DenseLayer` updates its own weights as the gradient passes through.
-4. Repeat for every sample, every epoch.
-
-That's it. Training is **stochastic gradient descent, one sample at a time**. It's simple to read, but not built for speed.
-
-### ➕ Adding your own activation or loss
-
-An activation is just a function and its derivative. Here's a whole new one:
+Custom activations can subclass `ActivationLayer` with a forward function and its derivative:
 
 ```python
 import numpy as np
@@ -203,36 +158,52 @@ from Layer.ActivationLayer import ActivationLayer
 class Softplus(ActivationLayer):
     def __init__(self):
         super().__init__(
-            lambda x: np.log(1 + np.exp(x)),     # f(x)
-            lambda x: 1 / (1 + np.exp(-x)),      # f'(x)
+            lambda x: np.log(1 + np.exp(x)),
+            lambda x: 1 / (1 + np.exp(-x)),
         )
 ```
 
-Losses work the same way through `LossLayer(loss, loss_prime)`.
+Custom losses follow the same pattern via `LossLayer(loss_func, loss_func_prime)`.
 
 ---
 
-## ⚠️ Good to know
+## Project Structure
 
-- **Learning tool, not a production framework.** No batching, no GPU, no optimizers beyond plain gradient descent, so it's slow on big data.
-- **Weights start random**, so results vary from run to run. Call `np.random.seed(42)` for reproducible runs.
-- **Pick a sensible learning rate.** If the loss explodes or stays flat, change it first.
-- `train()` opens a matplotlib window at the end. Pass `plot=False` to skip it.
+```text
+Snayu/
+├── Layer/
+│   ├── BaseLayer.py                 # Abstract Layer base class
+│   ├── DenseLayer.py                # Fully connected layer (weights, biases, SGD update)
+│   ├── ActivationLayer.py           # Element-wise activation wrapper
+│   ├── DropoutLayer.py              # Inverted dropout regularization
+│   ├── SoftmaxLayer.py              # Numerically stable softmax + Jacobian-vector backward
+│   └── LossLayer.py                 # Base wrapper for loss functions and derivatives
+├── Functions/
+│   ├── ActivationFunctions.py       # Sigmoid, ReLU, LeakyReLU, Tanh
+│   └── LossFunctions.py             # MSE, MAE, BinaryCrossEntropy, CategoricalCrossEntropy
+├── Network/
+│   ├── train.py                     # Sample-by-sample SGD training loop
+│   ├── predict.py                   # Forward inference pass
+│   ├── save.py                      # Save network architecture and weights to .npz
+│   ├── load.py                      # Load saved .npz model into a layer list
+│   └── utils.py                     # Accuracy evaluation and training history plot
+├── Examples/
+│   ├── xor.ipynb                    # XOR walkthrough (setup, train, save, load)
+│   ├── universal_approximator.ipynb # 2D surface approximation demo
+│   └── universal_approximator.gif   # Rendered animation
+└── assets/
+    └── snayu-banner.png
+```
 
 ---
 
-## 🗺️ Ideas for what to build next
+## Scope & Limitations
 
-- Mini-batch training
-- Optimizers such as Momentum and Adam
-- Convolution and pooling layers
-- Saving and loading trained weights
-- More examples, such as MNIST digits
+- Built for clarity and education rather than throughput.
+- Training runs single-sample SGD on CPU (no mini-batching, GPU backend, or adaptive optimizers).
+- Weights are initialized randomly; set `np.random.seed(...)` for reproducible runs.
+- `train()` displays a Matplotlib figure when finished; pass `plot=False` to disable plotting.
 
----
+## Video Series
 
-## 🤝 Contributing
-
-Found a bug or have an idea? Open an issue or a pull request. Clear, readable code is the goal here, so keep it simple.
-
-Happy learning! 🌱
+The accompanying walkthrough series is available on [YouTube](https://www.youtube.com/@TheUnemployedEng).
