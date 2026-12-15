@@ -1,32 +1,55 @@
-# Virtual environments
+# Virtual environments & environment files
+.env
+.env.*
 .env/
 .venv/
 venv/
 env/
+ENV/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
-*.py[cod]
+*.py[codz]
 *$py.class
+*.so
 
 # Distribution / packaging
 build/
 dist/
+sdist/
+wheels/
+.eggs/
 *.egg-info/
+*.egg
+*.whl
+.pypirc
+
+# Testing, coverage & linters
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+.mypy_cache/
+.ruff_cache/
 
 # Jupyter Notebook
 .ipynb_checkpoints/
 
-# IDEs and editors
+# IDEs & editors
 .vscode/
 .idea/
+*.swp
+*.swo
+*~
 
 # OS-generated files
 .DS_Store
+._*
 Thumbs.db
+Desktop.ini
 
-#documents 
-.pdf
-.ipynb
-saved_models/
-
+# Logs & temporary files
+*.log
+*.tmp
