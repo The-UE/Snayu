@@ -8,7 +8,7 @@ from snayu.layer.SoftmaxLayer import SoftmaxLayer
 from snayu.functions.ActivationFunctions import Sigmoid, ReLU, LeakyReLU, Tanh
 
 
-_FORMAT_VERSION = 1 #Library version
+_FORMAT_VERSION = 1 #Library version(0.1.0)
 
 _BUILTIN_ACTIVATIONS = {
     "Sigmoid": Sigmoid,
